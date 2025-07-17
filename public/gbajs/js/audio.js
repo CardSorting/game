@@ -8,12 +8,22 @@ function GameBoyAdvanceAudio() {
 		this.maxSamples = this.bufferSize << 2;
 		this.buffers = [new Float32Array(this.maxSamples), new Float32Array(this.maxSamples)];
 		this.sampleMask = this.maxSamples - 1;
-		if (this.context.createScriptProcessor) {
-			this.jsAudio = this.context.createScriptProcessor(this.bufferSize);
+		
+		// Check for AudioWorklet support and initialize accordingly
+		if (this.context.audioWorklet && window.isSecureContext) {
+			this.useAudioWorklet = true;
+			this.initAudioWorklet();
 		} else {
-			this.jsAudio = this.context.createJavaScriptNode(this.bufferSize);
+			// Fallback to ScriptProcessorNode for broader browser compatibility
+			console.warn('AudioWorklet not supported, falling back to ScriptProcessorNode (deprecated but functional)');
+			this.useAudioWorklet = false;
+			if (this.context.createScriptProcessor) {
+				this.jsAudio = this.context.createScriptProcessor(this.bufferSize);
+			} else {
+				this.jsAudio = this.context.createJavaScriptNode(this.bufferSize);
+			}
+			this.jsAudio.onaudioprocess = function(e) { self.audioProcess(e) };
 		}
-		this.jsAudio.onaudioprocess = function(e) { self.audioProcess(e) };
 	} else {
 		this.context = null;
 	}
@@ -26,6 +36,67 @@ function GameBoyAdvanceAudio() {
 	this.PSG_MAX = 0x080;
 };
 
+GameBoyAdvanceAudio.prototype.initAudioWorklet = async function() {
+	if (!this.context || !this.context.audioWorklet) {
+		console.warn('AudioWorklet not available');
+		this.useAudioWorklet = false;
+		return;
+	}
+	
+	try {
+		await this.context.audioWorklet.addModule('./gbajs/js/audio-worklet-processor.js');
+		this.audioWorkletNode = new AudioWorkletNode(this.context, 'gba-audio-processor');
+		this.audioWorkletNode.port.onmessage = (event) => {
+			// Handle messages from the worklet if needed
+		};
+		// Send initial settings to worklet
+		this.updateWorkletSettings();
+	} catch (error) {
+		console.error('Failed to initialize AudioWorklet, falling back to ScriptProcessorNode:', error);
+		this.useAudioWorklet = false;
+		var self = this;
+		if (this.context.createScriptProcessor) {
+			this.jsAudio = this.context.createScriptProcessor(this.bufferSize);
+		} else {
+			this.jsAudio = this.context.createJavaScriptNode(this.bufferSize);
+		}
+		this.jsAudio.onaudioprocess = function(e) { self.audioProcess(e) };
+	}
+};
+
+GameBoyAdvanceAudio.prototype.updateWorkletSettings = function() {
+	if (this.useAudioWorklet && this.audioWorkletNode && this.context) {
+		this.audioWorkletNode.port.postMessage({
+			type: 'updateSettings',
+			data: {
+				masterEnable: this.masterEnable && this.enabled,
+				masterVolume: this.masterVolume,
+				resampleRatio: this.resampleRatio
+			}
+		});
+	}
+};
+
+GameBoyAdvanceAudio.prototype.syncAudioBuffers = function() {
+	if (this.useAudioWorklet && this.audioWorkletNode && this.buffers && this.context) {
+		this.audioWorkletNode.port.postMessage({
+			type: 'updateBuffers',
+			data: {
+				leftBuffer: this.buffers[0],
+				rightBuffer: this.buffers[1]
+			}
+		});
+		
+		this.audioWorkletNode.port.postMessage({
+			type: 'updatePointers',
+			data: {
+				outputPointer: this.outputPointer,
+				samplePointer: this.samplePointer
+			}
+		});
+	}
+};
+
 GameBoyAdvanceAudio.prototype.clear = function() {
 	this.fifoA = [];
 	this.fifoB = [];
@@ -35,7 +106,11 @@ GameBoyAdvanceAudio.prototype.clear = function() {
 	this.enabled = false;
 	if (this.context) {
 		try {
-			this.jsAudio.disconnect(this.context.destination);
+			if (this.useAudioWorklet && this.audioWorkletNode) {
+				this.audioWorkletNode.disconnect(this.context.destination);
+			} else if (this.jsAudio) {
+				this.jsAudio.disconnect(this.context.destination);
+			}
 		} catch (e) {
 		}
 	}
@@ -137,6 +212,9 @@ GameBoyAdvanceAudio.prototype.clear = function() {
 	if (this.context) {
 		this.resampleRatio = this.sampleRate / this.context.sampleRate;
 	}
+	
+	// Update worklet settings after resampleRatio is set
+	this.updateWorkletSettings();
 
 	this.writeSquareChannelFC(0, 0);
 	this.writeSquareChannelFC(1, 0);
@@ -157,12 +235,20 @@ GameBoyAdvanceAudio.prototype.pause = function(paused) {
 	if (this.context) {
 		if (paused) {
 			try {
-				this.jsAudio.disconnect(this.context.destination);
+				if (this.useAudioWorklet && this.audioWorkletNode) {
+					this.audioWorkletNode.disconnect(this.context.destination);
+				} else if (this.jsAudio) {
+					this.jsAudio.disconnect(this.context.destination);
+				}
 			} catch (e) {
 				// Sigh
 			}
 		} else if (this.enabled) {
-			this.jsAudio.connect(this.context.destination);
+			if (this.useAudioWorklet && this.audioWorkletNode) {
+				this.audioWorkletNode.connect(this.context.destination);
+			} else if (this.jsAudio) {
+				this.jsAudio.connect(this.context.destination);
+			}
 		}
 	}
 };
@@ -249,12 +335,23 @@ GameBoyAdvanceAudio.prototype.writeEnable = function(value) {
 	this.nextSample = this.nextEvent;
 	this.updateTimers();
 	this.core.irq.pollNextEvent();
+	
+	// Update worklet settings when enabled state changes
+	this.updateWorkletSettings();
 	if (this.context) {
 		if (value) {
-			this.jsAudio.connect(this.context.destination);
+			if (this.useAudioWorklet && this.audioWorkletNode) {
+				this.audioWorkletNode.connect(this.context.destination);
+			} else if (this.jsAudio) {
+				this.jsAudio.connect(this.context.destination);
+			}
 		} else {
 			try {
-				this.jsAudio.disconnect(this.context.destination);
+				if (this.useAudioWorklet && this.audioWorkletNode) {
+					this.audioWorkletNode.disconnect(this.context.destination);
+				} else if (this.jsAudio) {
+					this.jsAudio.disconnect(this.context.destination);
+				}
 			} catch (e) {
 			}
 		}
@@ -714,6 +811,16 @@ GameBoyAdvanceAudio.prototype.sample = function() {
 		this.buffers[1][samplePointer] = sampleRight;
 	}
 	this.samplePointer = (samplePointer + 1) & this.sampleMask;
+	
+	// Update AudioWorkletNode with new sample data
+	if (this.useAudioWorklet && this.audioWorkletNode && this.context) {
+		this.audioWorkletNode.port.postMessage({
+			type: 'updateSamplePointer',
+			data: {
+				samplePointer: this.samplePointer
+			}
+		});
+	}
 };
 
 GameBoyAdvanceAudio.prototype.audioProcess = function(audioProcessingEvent) {
@@ -746,3 +853,4 @@ GameBoyAdvanceAudio.prototype.audioProcess = function(audioProcessingEvent) {
 		}
 	}
 };
+

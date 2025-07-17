@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useEmulator } from './useEmulator';
 import { EmulatorState as DomainEmulatorState } from '../../domain/entities/Emulator';
 import { EmulatorControlCommand } from '../../application/commands/EmulatorControlCommand';
@@ -14,14 +14,14 @@ export const useEmulatorState = () => {
     error,
     loadGame,
     loadGameFromUrl,
-    setCanvas,
+    initializeWithCanvas,
     pauseGame,
     resumeGame,
     resetGame,
     toggleFullscreen,
   } = useEmulator();
 
-  const emulatorState: DomainEmulatorState = {
+  const emulatorState: DomainEmulatorState = useMemo(() => ({
     isInitialized,
     isLoaded,
     currentGame,
@@ -30,7 +30,7 @@ export const useEmulatorState = () => {
     isRunning: emulator ? emulator.getState().isRunning : false,
     isFullscreen: emulator ? emulator.getState().isFullscreen : false,
     canvas: emulator ? emulator.getState().canvas : null,
-  };
+  }), [isInitialized, isLoaded, currentGame, error, emulator]);
 
   const handleCommand = useCallback((command: EmulatorControlCommand) => {
     switch (command.type) {
@@ -57,7 +57,7 @@ export const useEmulatorState = () => {
     emulatorState,
     loadGameFromUrl,
     loadGameFromFile,
-    setCanvas,
+    initializeWithCanvas,
     handleCommand,
   };
 };

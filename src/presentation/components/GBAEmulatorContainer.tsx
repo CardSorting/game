@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { EmulatorCanvas } from './EmulatorCanvas';
 import { MobileControls } from './MobileControls';
 import { DesktopControls } from './DesktopControls';
@@ -29,7 +29,7 @@ export const GBAEmulatorContainer: React.FC<GBAEmulatorContainerProps> = ({
     emulatorState, 
     loadGameFromUrl, 
     loadGameFromFile, 
-    setCanvas,
+    initializeWithCanvas,
     handleCommand 
   } = useEmulatorState();
 
@@ -46,11 +46,11 @@ export const GBAEmulatorContainer: React.FC<GBAEmulatorContainerProps> = ({
     }
   }, [autoLoad, romUrl, biosUrl, gameLoaded, emulatorState.isInitialized, loadGameFromUrl]);
 
-  const handleCanvasReady = (canvas: HTMLCanvasElement | null) => {
+  const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
     if (canvas) {
-      setCanvas(canvas);
+      initializeWithCanvas(canvas);
     }
-  };
+  }, [initializeWithCanvas]);
 
   const handleFileUpload = (file: File) => {
     loadGameFromFile(file)

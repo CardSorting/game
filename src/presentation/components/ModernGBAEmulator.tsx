@@ -45,7 +45,9 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
     error,
     loadGame,
     loadGameFromUrl,
-    setCanvas,
+    initializeWithCanvas,
+    canvasState,
+    emulatorCanvasState,
     getGBAInstance
   } = useEmulator() as any;
 
@@ -54,14 +56,16 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
     console.log('handleCanvasReady called:', { 
       canvas: !!canvas, 
       isInitialized, 
-      isLoaded, 
+      canvasReady: canvasState.isReady,
+      emulatorCanvasBound: emulatorCanvasState.isBound,
       canvasSet: canvasSetRef.current 
     });
-    if (isInitialized && canvas && !isLoaded && !canvasSetRef.current) {
+    
+    if (isInitialized && canvas && !emulatorCanvasState.isBound && !canvasSetRef.current) {
       canvasSetRef.current = true;
-      setCanvas(canvas);
+      initializeWithCanvas(canvas);
     }
-  }, [isInitialized, isLoaded, setCanvas]);
+  }, [isInitialized, canvasState.isReady, emulatorCanvasState.isBound, initializeWithCanvas]);
 
   // Auto-load game
   useEffect(() => {
@@ -79,12 +83,12 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
     }
   }, [currentGame]);
 
-  // Reset canvas flag when emulator is reset
+  // Reset canvas flag when emulator canvas state changes
   useEffect(() => {
-    if (!isInitialized || !emulator) {
+    if (!isInitialized || !emulator || !emulatorCanvasState.isBound) {
       canvasSetRef.current = false;
     }
-  }, [isInitialized, emulator]);
+  }, [isInitialized, emulator, emulatorCanvasState.isBound]);
 
   // Listen for fullscreen changes
   useEffect(() => {
@@ -264,10 +268,11 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
   }, []);
 
   // Render error state
-  if (error) {
+  if (error || emulatorCanvasState.error) {
+    const displayError = error || emulatorCanvasState.error;
     return (
       <ErrorDisplay
-        error={error}
+        error={displayError}
         onRetry={() => window.location.reload()}
         onLoadManually={() => fileInputRef.current?.click()}
       />

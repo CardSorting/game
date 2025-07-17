@@ -12,6 +12,8 @@ import { EmulatorControlCommand } from '../../application/commands/EmulatorContr
 import { EmulatorService } from '../../domain/services/EmulatorService';
 import { EmulatorRepository } from '../../domain/repositories/EmulatorRepository';
 import { FileSystemService } from '../../infrastructure/services/FileSystemService';
+import { useCanvas } from './useCanvas';
+import { useEmulatorCanvas } from './useEmulatorCanvas';
 
 export interface UseEmulatorResult {
   emulator: Emulator | null;
@@ -28,7 +30,9 @@ export interface UseEmulatorResult {
   saveGameState: () => Promise<ArrayBuffer | null>;
   loadGameState: (saveData: ArrayBuffer) => Promise<void>;
   getGBAInstance: () => any;
-  setCanvas: (canvas: HTMLCanvasElement) => void;
+  initializeWithCanvas: (canvas: HTMLCanvasElement) => Promise<void>;
+  canvasState: any;
+  emulatorCanvasState: any;
 }
 
 export function useEmulator(): UseEmulatorResult {
@@ -37,15 +41,43 @@ export function useEmulator(): UseEmulatorResult {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [emulatorSaved, setEmulatorSaved] = useState(false);
-  const [isInitializing, setIsInitializing] = useState(false);
   
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const commandBus = useRef<CommandBus>(serviceRegistry.resolve('CommandBus'));
   const queryBus = useRef<QueryBus>(serviceRegistry.resolve('QueryBus'));
   const emulatorService = useRef<EmulatorService>(serviceRegistry.resolve(EmulatorService));
   const emulatorRepository = useRef<EmulatorRepository>(serviceRegistry.resolve('EmulatorRepository'));
   const fileSystemService = useRef<FileSystemService>(serviceRegistry.resolve(FileSystemService));
+  
+  // Use separated canvas management hooks
+  const { canvasState, setCanvas, resetCanvas, getCanvas } = useCanvas();
+  const { canvasState: emulatorCanvasState, bindCanvasToEmulator, resetBinding } = useEmulatorCanvas();
+  
+  // Create refs for stable access to current values
+  const currentStateRef = useRef({ emulator, isInitialized, canvasState, emulatorCanvasState });
+  const setCanvasRef = useRef(setCanvas);
+  const bindCanvasRef = useRef(bindCanvasToEmulator);
+  const processedCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  
+  // Update refs when values change
+  useEffect(() => {
+    currentStateRef.current = { emulator, isInitialized, canvasState, emulatorCanvasState };
+    setCanvasRef.current = setCanvas;
+    bindCanvasRef.current = bindCanvasToEmulator;
+  }, [emulator, isInitialized, canvasState, emulatorCanvasState]);
+
+  // Update isLoaded based on emulator canvas binding
+  useEffect(() => {
+    setIsLoaded(emulatorCanvasState.isBound);
+  }, [emulatorCanvasState.isBound]);
+  
+  // Reset canvas state when emulator changes
+  useEffect(() => {
+    if (!emulator) {
+      resetCanvas();
+      resetBinding();
+      processedCanvasRef.current = null;
+    }
+  }, [emulator, resetCanvas, resetBinding]);
 
   useEffect(() => {
     const checkGBAAvailability = () => {
@@ -79,57 +111,55 @@ export function useEmulator(): UseEmulatorResult {
     }
   };
 
-  const setCanvas = useCallback(async (canvas: HTMLCanvasElement) => {
-    console.log('Setting canvas:', canvas);
+  const initializeWithCanvas = useCallback(async (canvas: HTMLCanvasElement) => {
+    console.log('useEmulator: Initializing emulator with canvas');
     
-    // Prevent multiple simultaneous initializations
-    if (isInitializing) {
-      console.log('Canvas initialization already in progress, skipping');
+    const currentState = currentStateRef.current;
+    
+    if (!currentState.emulator) {
+      console.log('useEmulator: No emulator available');
       return;
     }
     
-    // Prevent multiple setCanvas calls with the same canvas
-    if (canvasRef.current === canvas) {
-      console.log('Canvas already set to this element, skipping');
+    if (!currentState.isInitialized) {
+      console.log('useEmulator: Emulator not initialized yet');
       return;
     }
     
-    // Check if emulator is already loaded to prevent redundant initialization
-    if (isLoaded) {
-      console.log('Emulator already loaded, skipping canvas setup');
+    // Check if canvas is already bound
+    if (currentState.emulatorCanvasState.isBound) {
+      console.log('useEmulator: Canvas already bound to emulator');
       return;
     }
     
-    canvasRef.current = canvas;
-    
-    if (emulator && canvas && !isLoaded && !emulatorSaved && isInitialized) {
-      try {
-        setIsInitializing(true);
-        console.log('Attempting to initialize emulator with canvas...');
-        const service = emulatorService.current as any;
-        if (service.initializeEmulator) {
-          console.log('Calling initializeEmulator...');
-          await service.initializeEmulator(emulator, canvas);
-          console.log('Emulator initialized successfully');
-          
-          // Update emulator in repository after canvas initialization
-          await emulatorRepository.current.save(emulator);
-          console.log('Emulator updated in repository');
-          setEmulatorSaved(true);
-        }
-        setIsLoaded(true);
-        console.log('isLoaded set to true');
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to set canvas';
-        console.error('Emulator initialization failed:', errorMessage, err);
-        setError(errorMessage);
-      } finally {
-        setIsInitializing(false);
-      }
-    } else {
-      console.log('Skipping canvas setup:', { emulator: !!emulator, canvas: !!canvas, isLoaded, emulatorSaved, isInitializing, isInitialized });
+    // Check if binding is in progress
+    if (currentState.emulatorCanvasState.isBinding) {
+      console.log('useEmulator: Canvas binding already in progress');
+      return;
     }
-  }, [emulator, isInitialized, isLoaded, emulatorSaved, isInitializing]);
+    
+    // Check if this canvas has already been processed
+    if (processedCanvasRef.current === canvas) {
+      console.log('useEmulator: Canvas already processed');
+      return;
+    }
+    
+    // Mark this canvas as processed
+    processedCanvasRef.current = canvas;
+    
+    // Set canvas in canvas hook
+    setCanvasRef.current(canvas);
+    
+    // Bind canvas to emulator
+    try {
+      await bindCanvasRef.current(currentState.emulator, canvas);
+      console.log('useEmulator: Canvas successfully bound to emulator');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to initialize emulator with canvas';
+      console.error('useEmulator: Canvas binding failed:', errorMessage);
+      setError(errorMessage);
+    }
+  }, []);
 
   const loadGame = async (file: File, biosFile?: File) => {
     if (!emulator) {
@@ -140,7 +170,7 @@ export function useEmulator(): UseEmulatorResult {
       throw new Error('Emulator not fully loaded yet');
     }
 
-    if (isInitializing) {
+    if (emulatorCanvasState.isBinding) {
       throw new Error('Emulator is still initializing');
     }
 
@@ -341,6 +371,8 @@ export function useEmulator(): UseEmulatorResult {
     saveGameState,
     loadGameState,
     getGBAInstance,
-    setCanvas
-  } as UseEmulatorResult & { setCanvas: (canvas: HTMLCanvasElement) => void };
+    initializeWithCanvas,
+    canvasState,
+    emulatorCanvasState
+  };
 }
