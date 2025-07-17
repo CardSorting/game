@@ -24,7 +24,8 @@ export const EmulatorCanvas = React.forwardRef<EmulatorCanvasRef, EmulatorCanvas
     }));
 
     useEffect(() => {
-      if (onCanvasReady) {
+      console.log('EmulatorCanvas useEffect triggered, onCanvasReady callback changed');
+      if (onCanvasReady && canvasRef.current) {
         onCanvasReady(canvasRef.current);
       }
     }, [onCanvasReady]);

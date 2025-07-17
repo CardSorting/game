@@ -27,6 +27,7 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
 }) => {
   const canvasRef = useRef<EmulatorCanvasRef | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const canvasSetRef = useRef<boolean>(false);
   
   // Original emulator state
   const [gameLoaded, setGameLoaded] = useState(false);
@@ -50,7 +51,14 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
 
   // Handle canvas ready callback
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
-    if (isInitialized && canvas && !isLoaded) {
+    console.log('handleCanvasReady called:', { 
+      canvas: !!canvas, 
+      isInitialized, 
+      isLoaded, 
+      canvasSet: canvasSetRef.current 
+    });
+    if (isInitialized && canvas && !isLoaded && !canvasSetRef.current) {
+      canvasSetRef.current = true;
       setCanvas(canvas);
     }
   }, [isInitialized, isLoaded, setCanvas]);
@@ -70,6 +78,13 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
       setGameLoaded(true);
     }
   }, [currentGame]);
+
+  // Reset canvas flag when emulator is reset
+  useEffect(() => {
+    if (!isInitialized || !emulator) {
+      canvasSetRef.current = false;
+    }
+  }, [isInitialized, emulator]);
 
   // Listen for fullscreen changes
   useEffect(() => {

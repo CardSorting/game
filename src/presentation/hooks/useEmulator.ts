@@ -94,6 +94,12 @@ export function useEmulator(): UseEmulatorResult {
       return;
     }
     
+    // Check if emulator is already loaded to prevent redundant initialization
+    if (isLoaded) {
+      console.log('Emulator already loaded, skipping canvas setup');
+      return;
+    }
+    
     canvasRef.current = canvas;
     
     if (emulator && canvas && !isLoaded && !emulatorSaved && isInitialized) {
@@ -123,7 +129,7 @@ export function useEmulator(): UseEmulatorResult {
     } else {
       console.log('Skipping canvas setup:', { emulator: !!emulator, canvas: !!canvas, isLoaded, emulatorSaved, isInitializing, isInitialized });
     }
-  }, [emulator, isLoaded, emulatorSaved, isInitializing, isInitialized]);
+  }, [emulator, isInitialized, isLoaded, emulatorSaved, isInitializing]);
 
   const loadGame = async (file: File, biosFile?: File) => {
     if (!emulator) {
