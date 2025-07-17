@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { serviceRegistry } from '../../infrastructure/di';
 import { Emulator } from '../../domain/entities/Emulator';
 import { Game } from '../../domain/entities/Game';
+import { RomFile } from '../../domain/valueObjects/RomFile';
+import { BiosFile } from '../../domain/valueObjects/BiosFile';
 import type { CommandBus } from '../../application/cqrs/CommandBus';
 import type { QueryBus } from '../../application/cqrs/QueryBus';
 import { EmulatorControlCommand } from '../../application/commands/EmulatorControlCommand';
@@ -109,12 +111,16 @@ export function useEmulator(): UseEmulatorResult {
     try {
       setError(null);
       
+      // Convert File objects to value objects
+      const romFile = await RomFile.fromFile(file);
+      const biosFileValue = biosFile ? await BiosFile.fromFile(biosFile) : undefined;
+
       // First create the game
       const createResult = await commandBus.current.execute({
         type: 'CreateGameCommand',
         name: file.name.replace('.gba', ''),
-        romFile: file,
-        biosFile
+        romFile,
+        biosFile: biosFileValue
       }) as any;
 
       if (!createResult.success) {
@@ -126,8 +132,10 @@ export function useEmulator(): UseEmulatorResult {
       const loadResult = await commandBus.current.execute({
         type: 'LoadGameCommand',
         gameId: createResult.gameId,
-        romFile: file,
-        biosFile
+        romFile,
+        biosFile: biosFileValue,
+        source: 'file',
+        emulatorId: emulator.id
       }) as any;
 
       if (loadResult.success) {
@@ -158,17 +166,13 @@ export function useEmulator(): UseEmulatorResult {
       
       const romFile = await fileSystemService.current.loadRomFromUrl(romUrl);
       const biosFile = biosUrl ? await fileSystemService.current.loadBiosFromUrl(biosUrl) : undefined;
-      
-      // Create File objects for the command bus
-      const fakeRomFile = new File([romFile.getBuffer()], romFile.getName(), { type: 'application/octet-stream' });
-      const fakeBiosFile = biosFile ? new File([biosFile.getBuffer()], biosFile.getName(), { type: 'application/octet-stream' }) : undefined;
 
       // First create the game
       const createResult = await commandBus.current.execute({
         type: 'CreateGameCommand',
         name: romUrl.split('/').pop()?.replace('.gba', '') || 'Game',
-        romFile: fakeRomFile,
-        biosFile: fakeBiosFile
+        romFile,
+        biosFile
       }) as any;
 
       if (!createResult.success) {
@@ -180,8 +184,11 @@ export function useEmulator(): UseEmulatorResult {
       const loadResult = await commandBus.current.execute({
         type: 'LoadGameCommand',
         gameId: createResult.gameId,
-        romFile: fakeRomFile,
-        biosFile: fakeBiosFile
+        romFile,
+        biosFile,
+        source: 'url',
+        url: romUrl,
+        emulatorId: emulator.id
       }) as any;
 
       if (loadResult.success) {
