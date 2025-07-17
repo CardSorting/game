@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>GBA.js Integration Example</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        canvas {
+            border: 2px solid #333;
+            background: #000;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 14px;
+        }
+        .file-input {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>GBA.js Integration Example</h1>
+    
+    <div class="file-input">
+        <label for="romFile">Select ROM file:</label>
+        <input type="file" id="romFile" accept=".gba" />
+    </div>
+    
+    <canvas id="screen" width="240" height="160"></canvas>
+    
+    <div class="controls">
+        <button onclick="togglePause()">Pause/Resume</button>
+        <button onclick="resetGame()">Reset</button>
+        <button onclick="takeScreenshot()">Screenshot</button>
+    </div>
+    
+    <div id="status">Ready to load ROM</div>
+
+    <!-- Load all required GBA.js files -->
+    <script src="js/util.js"></script>
+    <script src="js/core.js"></script>
+    <script src="js/arm.js"></script>
+    <script src="js/thumb.js"></script>
+    <script src="js/mmu.js"></script>
+    <script src="js/io.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/video.js"></script>
+    <script src="js/video/proxy.js"></script>
+    <script src="js/video/software.js"></script>
+    <script src="js/irq.js"></script>
+    <script src="js/keypad.js"></script>
+    <script src="js/sio.js"></script>
+    <script src="js/savedata.js"></script>
+    <script src="js/gpio.js"></script>
+    <script src="js/gba.js"></script>
+    <script src="resources/xhr.js"></script>
+
+    <script>
+        var gba;
+        var isPaused = false;
+        
+        // Initialize the emulator
+        function initEmulator() {
+            try {
+                gba = new GameBoyAdvance();
+                gba.keypad.eatInput = true;
+                gba.setLogger(function(level, error) {
+                    console.error('GBA Error:', error);
+                    document.getElementById('status').textContent = 'Error: ' + error;
+                    gba.pause();
+                });
+                
+                // Set up canvas
+                var canvas = document.getElementById('screen');
+                gba.setCanvas(canvas);
+                
+                // Load BIOS
+                loadBios();
+                
+                document.getElementById('status').textContent = 'Emulator initialized. Load a ROM to start.';
+                
+            } catch (exception) {
+                console.error('Failed to initialize emulator:', exception);
+                document.getElementById('status').textContent = 'Failed to initialize emulator: ' + exception;
+                gba = null;
+            }
+        }
+        
+        // Load BIOS file
+        function loadBios() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', 'resources/bios.bin', true);
+            xhr.responseType = 'arraybuffer';
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    gba.setBios(xhr.response);
+                    console.log('BIOS loaded successfully');
+                } else {
+                    console.error('Failed to load BIOS');
+                }
+            };
+            xhr.send();
+        }
+        
+        // Handle ROM file selection
+        document.getElementById('romFile').addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (file && gba) {
+                document.getElementById('status').textContent = 'Loading ROM...';
+                
+                gba.loadRomFromFile(file, function(result) {
+                    if (result) {
+                        document.getElementById('status').textContent = 'ROM loaded successfully. Starting game...';
+                        gba.runStable();
+                        isPaused = false;
+                    } else {
+                        document.getElementById('status').textContent = 'Failed to load ROM';
+                    }
+                });
+            }
+        });
+        
+        // Control functions
+        function togglePause() {
+            if (!gba || !gba.hasRom()) return;
+            
+            if (isPaused) {
+                gba.runStable();
+                isPaused = false;
+                document.getElementById('status').textContent = 'Game resumed';
+            } else {
+                gba.pause();
+                isPaused = true;
+                document.getElementById('status').textContent = 'Game paused';
+            }
+        }
+        
+        function resetGame() {
+            if (!gba || !gba.hasRom()) return;
+            
+            gba.reset();
+            document.getElementById('status').textContent = 'Game reset';
+            isPaused = false;
+        }
+        
+        function takeScreenshot() {
+            if (!gba || !gba.hasRom()) return;
+            
+            var canvas = document.getElementById('screen');
+            var link = document.createElement('a');
+            link.download = 'gba-screenshot.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+        
+        // Initialize when page loads
+        window.onload = function() {
+            initEmulator();
+        };
+    </script>
+</body>
+</html>
