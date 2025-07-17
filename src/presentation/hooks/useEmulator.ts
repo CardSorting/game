@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { serviceRegistry } from '../../infrastructure/di';
-import { Emulator, EmulatorId } from '../../domain/entities/Emulator';
-import { Game, GameId } from '../../domain/entities/Game';
+import { Emulator } from '../../domain/entities/Emulator';
+import { Game } from '../../domain/entities/Game';
 import type { CommandBus } from '../../application/cqrs/CommandBus';
 import type { QueryBus } from '../../application/cqrs/QueryBus';
-import { EmulatorAction } from '../../application/commands/EmulatorControlCommand';
+import { EmulatorControlCommand } from '../../application/commands/EmulatorControlCommand';
 import { EmulatorService } from '../../domain/services/EmulatorService';
 import { EmulatorRepository } from '../../domain/repositories/EmulatorRepository';
 import { FileSystemService } from '../../infrastructure/services/FileSystemService';
@@ -25,6 +25,8 @@ export interface UseEmulatorResult {
   toggleFullscreen: () => Promise<void>;
   saveGameState: () => Promise<ArrayBuffer | null>;
   loadGameState: (saveData: ArrayBuffer) => Promise<void>;
+  getGBAInstance: () => any;
+  setCanvas: (canvas: HTMLCanvasElement) => void;
 }
 
 export function useEmulator(): UseEmulatorResult {
@@ -123,7 +125,6 @@ export function useEmulator(): UseEmulatorResult {
       // Then load the game
       const loadResult = await commandBus.current.execute({
         type: 'LoadGameCommand',
-        emulatorId: emulator.id,
         gameId: createResult.gameId,
         romFile: file,
         biosFile
@@ -159,8 +160,8 @@ export function useEmulator(): UseEmulatorResult {
       const biosFile = biosUrl ? await fileSystemService.current.loadBiosFromUrl(biosUrl) : undefined;
       
       // Create File objects for the command bus
-      const fakeRomFile = new File([romFile.data], romFile.filename, { type: 'application/octet-stream' });
-      const fakeBiosFile = biosFile ? new File([biosFile.data], biosFile.filename, { type: 'application/octet-stream' }) : undefined;
+      const fakeRomFile = new File([romFile.getBuffer()], romFile.getName(), { type: 'application/octet-stream' });
+      const fakeBiosFile = biosFile ? new File([biosFile.getBuffer()], biosFile.getName(), { type: 'application/octet-stream' }) : undefined;
 
       // First create the game
       const createResult = await commandBus.current.execute({
@@ -178,7 +179,6 @@ export function useEmulator(): UseEmulatorResult {
       // Then load the game
       const loadResult = await commandBus.current.execute({
         type: 'LoadGameCommand',
-        emulatorId: emulator.id,
         gameId: createResult.gameId,
         romFile: fakeRomFile,
         biosFile: fakeBiosFile
@@ -206,9 +206,7 @@ export function useEmulator(): UseEmulatorResult {
     if (!emulator) return;
     
     const result = await commandBus.current.execute({
-      type: 'EmulatorControlCommand',
-      emulatorId: emulator.id,
-      action: EmulatorAction.PAUSE
+      type: 'PAUSE_EMULATOR'
     }) as any;
 
     if (!result.success) {
@@ -220,9 +218,7 @@ export function useEmulator(): UseEmulatorResult {
     if (!emulator) return;
     
     const result = await commandBus.current.execute({
-      type: 'EmulatorControlCommand',
-      emulatorId: emulator.id,
-      action: EmulatorAction.RESUME
+      type: 'START_EMULATOR'
     }) as any;
 
     if (!result.success) {
@@ -234,9 +230,7 @@ export function useEmulator(): UseEmulatorResult {
     if (!emulator) return;
     
     const result = await commandBus.current.execute({
-      type: 'EmulatorControlCommand',
-      emulatorId: emulator.id,
-      action: EmulatorAction.RESET
+      type: 'RESET_EMULATOR'
     }) as any;
 
     if (!result.success) {
@@ -248,9 +242,7 @@ export function useEmulator(): UseEmulatorResult {
     if (!emulator) return;
     
     const result = await commandBus.current.execute({
-      type: 'EmulatorControlCommand',
-      emulatorId: emulator.id,
-      action: EmulatorAction.TOGGLE_FULLSCREEN
+      type: 'TOGGLE_FULLSCREEN'
     }) as any;
 
     if (!result.success) {
@@ -262,9 +254,7 @@ export function useEmulator(): UseEmulatorResult {
     if (!emulator) return null;
     
     const result = await commandBus.current.execute({
-      type: 'EmulatorControlCommand',
-      emulatorId: emulator.id,
-      action: EmulatorAction.SAVE_STATE
+      type: 'SAVE_STATE'
     }) as any;
 
     if (result.success) {
@@ -279,15 +269,18 @@ export function useEmulator(): UseEmulatorResult {
     if (!emulator) return;
     
     const result = await commandBus.current.execute({
-      type: 'EmulatorControlCommand',
-      emulatorId: emulator.id,
-      action: EmulatorAction.LOAD_STATE,
+      type: 'LOAD_STATE',
       data: saveData
     }) as any;
 
     if (!result.success) {
       setError(result.error || 'Failed to load game state');
     }
+  };
+
+  const getGBAInstance = () => {
+    if (!emulator) return null;
+    return emulatorService.current.getGBAInstance(emulator);
   };
 
   return {
@@ -304,6 +297,7 @@ export function useEmulator(): UseEmulatorResult {
     toggleFullscreen,
     saveGameState,
     loadGameState,
+    getGBAInstance,
     setCanvas
   } as UseEmulatorResult & { setCanvas: (canvas: HTMLCanvasElement) => void };
 }

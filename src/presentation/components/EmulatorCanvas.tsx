@@ -1,43 +1,46 @@
 'use client';
 
-import React, { useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
-
-interface EmulatorCanvasProps {
-  width?: number;
-  height?: number;
-  isFullscreen?: boolean;
-  onTouch?: (e: React.TouchEvent) => void;
-  className?: string;
-}
+import React, { useRef, useImperativeHandle, TouchEvent, useEffect } from 'react';
 
 export interface EmulatorCanvasRef {
   getCanvas: () => HTMLCanvasElement | null;
 }
 
-export const EmulatorCanvas = forwardRef<EmulatorCanvasRef, EmulatorCanvasProps>(
-  ({ width = 240, height = 160, isFullscreen = false, onTouch, className = '' }, ref) => {
+export interface EmulatorCanvasProps {
+  width: number;
+  height: number;
+  isFullscreen: boolean;
+  onTouch?: (e: TouchEvent) => void;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
+  className?: string;
+}
+
+export const EmulatorCanvas: React.FC<EmulatorCanvasProps> = React.forwardRef<EmulatorCanvasRef, EmulatorCanvasProps>(
+  ({ width, height, isFullscreen, onTouch, onCanvasReady, className }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useImperativeHandle(ref, () => ({
       getCanvas: () => canvasRef.current
     }));
 
-    const canvasStyle: React.CSSProperties = {
-      imageRendering: 'pixelated',
-      width: isFullscreen ? 'min(80vw, 80vh * 1.5)' : 'min(100%, 480px)',
-      height: isFullscreen ? 'min(80vh, 80vw / 1.5)' : 'min(100%, 320px)',
-      aspectRatio: '3/2'
-    };
+    useEffect(() => {
+      if (onCanvasReady) {
+        onCanvasReady(canvasRef.current);
+      }
+    }, [onCanvasReady]);
 
     return (
-      <canvas
-        ref={canvasRef}
-        width={width}
-        height={height}
-        className={`block touch-none select-none ${className}`}
-        onTouchStart={onTouch}
-        style={canvasStyle}
-      />
+      <div className={`relative ${isFullscreen ? 'w-full h-full' : ''} ${className || ''}`}>
+        <canvas
+          ref={canvasRef}
+          width={width}
+          height={height}
+          className="w-full h-full object-contain"
+          onTouchStart={onTouch}
+          onTouchMove={onTouch}
+          onTouchEnd={onTouch}
+        />
+      </div>
     );
   }
 );

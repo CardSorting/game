@@ -28,12 +28,12 @@ export class GameFixtures {
     
     view[0xBC] = 0x00; // Version
     
-    return RomFile.create(filename, data, 'application/octet-stream');
+    return RomFile.create(data, filename);
   }
 
   static createTestBiosFile(filename: string = 'test-bios.bin'): BiosFile {
     const data = new ArrayBuffer(16 * 1024); // 16KB BIOS
-    return BiosFile.create(filename, data);
+    return BiosFile.create(data, filename);
   }
 
   static createTestFile(filename: string, content: string): File {

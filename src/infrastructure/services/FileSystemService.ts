@@ -35,7 +35,7 @@ export class FileSystemService implements FileSystemServiceContract {
     const buffer = await response.arrayBuffer();
     const filename = this.extractFilenameFromUrl(url);
     
-    return RomFile.create(filename, buffer, 'application/octet-stream');
+    return RomFile.create(buffer, filename);
   }
 
   async loadBiosFromUrl(url: string): Promise<BiosFile> {
@@ -47,7 +47,7 @@ export class FileSystemService implements FileSystemServiceContract {
     const buffer = await response.arrayBuffer();
     const filename = this.extractFilenameFromUrl(url);
     
-    return BiosFile.create(filename, buffer);
+    return BiosFile.create(buffer, filename);
   }
 
   validateFileType(file: File, expectedTypes: string[]): boolean {

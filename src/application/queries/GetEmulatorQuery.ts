@@ -1,13 +1,11 @@
-import { EmulatorId, EmulatorState } from '../../domain/entities/Emulator';
-
 export interface GetEmulatorQuery {
   readonly type: 'GetEmulatorQuery';
-  readonly emulatorId: EmulatorId;
+  readonly emulatorId: string;
 }
 
 export interface GetEmulatorResult {
   readonly success: boolean;
-  readonly emulator?: EmulatorState;
+  readonly emulator?: any;
   readonly error?: string;
 }
 

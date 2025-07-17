@@ -1,4 +1,4 @@
-import { Emulator, EmulatorId } from '../entities/Emulator';
+import { Emulator } from '../entities/Emulator';
 import { Game } from '../entities/Game';
 import { RomFile } from '../valueObjects/RomFile';
 import { BiosFile } from '../valueObjects/BiosFile';
@@ -13,46 +13,25 @@ export interface EmulatorServiceContract {
   toggleFullscreen(emulator: Emulator): Promise<void>;
   saveGameState(emulator: Emulator): ArrayBuffer | null;
   loadGameState(emulator: Emulator, saveData: ArrayBuffer): void;
+  getGBAInstance(emulator: Emulator): any;
 }
 
 export class EmulatorService implements EmulatorServiceContract {
   private emulatorInstances = new Map<string, any>();
 
   createEmulator(width: number = 240, height: number = 160): Emulator {
-    const emulatorId: EmulatorId = { value: this.generateEmulatorId() };
+    const emulatorId = this.generateEmulatorId();
     return Emulator.create(emulatorId, width, height);
   }
 
   initializeEmulator(emulator: Emulator, canvas: HTMLCanvasElement): void {
     emulator.setCanvas(canvas);
     
-    if (typeof window !== 'undefined' && window.GameBoyAdvance) {
-      const gbaInstance = new window.GameBoyAdvance();
-      gbaInstance.keypad.eatInput = emulator.keypadConfig.eatInput;
+    if (typeof window !== 'undefined' && (window as any).GameBoyAdvance) {
+      const gbaInstance = new (window as any).GameBoyAdvance();
       gbaInstance.setCanvas(canvas);
       
-      // Fix audio context for modern browsers
-      if (gbaInstance.audio && gbaInstance.audio.context) {
-        const audioContext = gbaInstance.audio.context;
-        if (audioContext.state === 'suspended') {
-          // Resume audio context after user interaction
-          const resumeAudio = () => {
-            audioContext.resume().then(() => {
-              console.log('Audio context resumed successfully');
-            }).catch(err => {
-              console.warn('Failed to resume audio context:', err);
-            });
-          };
-          
-          // Try to resume on next user interaction
-          const userInteractionEvents = ['click', 'touchstart', 'keydown'];
-          userInteractionEvents.forEach(event => {
-            document.addEventListener(event, resumeAudio, { once: true });
-          });
-        }
-      }
-      
-      this.emulatorInstances.set(emulator.id.value, gbaInstance);
+      this.emulatorInstances.set(emulator.id, gbaInstance);
       emulator.initialize();
     } else {
       throw new Error('GameBoyAdvance emulator not available');
@@ -60,20 +39,20 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   async loadGame(emulator: Emulator, game: Game, romFile: RomFile, biosFile?: BiosFile): Promise<void> {
-    const gbaInstance = this.emulatorInstances.get(emulator.id.value);
+    const gbaInstance = this.emulatorInstances.get(emulator.id);
     if (!gbaInstance) {
       throw new Error('Emulator not initialized');
     }
 
     try {
       if (biosFile) {
-        gbaInstance.setBios(biosFile.data);
+        gbaInstance.setBios(biosFile.getBuffer());
       }
 
-      gbaInstance.setRom(romFile.data);
+      gbaInstance.setRom(romFile.getBuffer());
       gbaInstance.runStable();
       
-      emulator.loadGame(game.id);
+      emulator.loadGame(game);
       game.load();
     } catch (error) {
       throw new Error(`Failed to load game: ${error}`);
@@ -81,7 +60,7 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   pauseGame(emulator: Emulator): void {
-    const gbaInstance = this.emulatorInstances.get(emulator.id.value);
+    const gbaInstance = this.emulatorInstances.get(emulator.id);
     if (!gbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -90,7 +69,7 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   resumeGame(emulator: Emulator): void {
-    const gbaInstance = this.emulatorInstances.get(emulator.id.value);
+    const gbaInstance = this.emulatorInstances.get(emulator.id);
     if (!gbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -99,7 +78,7 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   resetGame(emulator: Emulator): void {
-    const gbaInstance = this.emulatorInstances.get(emulator.id.value);
+    const gbaInstance = this.emulatorInstances.get(emulator.id);
     if (!gbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -108,7 +87,7 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   async toggleFullscreen(emulator: Emulator): Promise<void> {
-    const canvas = emulator.canvasElement;
+    const canvas = emulator.getState().canvas;
     if (!canvas) {
       throw new Error('Canvas not available');
     }
@@ -127,7 +106,7 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   saveGameState(emulator: Emulator): ArrayBuffer | null {
-    const gbaInstance = this.emulatorInstances.get(emulator.id.value);
+    const gbaInstance = this.emulatorInstances.get(emulator.id);
     if (!gbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -140,7 +119,7 @@ export class EmulatorService implements EmulatorServiceContract {
   }
 
   loadGameState(emulator: Emulator, saveData: ArrayBuffer): void {
-    const gbaInstance = this.emulatorInstances.get(emulator.id.value);
+    const gbaInstance = this.emulatorInstances.get(emulator.id);
     if (!gbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -150,6 +129,10 @@ export class EmulatorService implements EmulatorServiceContract {
     } catch (error) {
       throw new Error(`Failed to load save state: ${error}`);
     }
+  }
+
+  getGBAInstance(emulator: Emulator): any {
+    return this.emulatorInstances.get(emulator.id);
   }
 
   private generateEmulatorId(): string {

@@ -1,5 +1,5 @@
 import { EmulatorService } from '../../domain/services/EmulatorService';
-import { Emulator, EmulatorId } from '../../domain/entities/Emulator';
+import { Emulator } from '../../domain/entities/Emulator';
 import { Game } from '../../domain/entities/Game';
 import { RomFile } from '../../domain/valueObjects/RomFile';
 import { BiosFile } from '../../domain/valueObjects/BiosFile';
@@ -22,7 +22,6 @@ declare global {
 }
 
 export class WebEmulatorService extends EmulatorService {
-
   async loadBiosFromUrl(url: string): Promise<BiosFile> {
     const response = await fetch(url);
     if (!response.ok) {
@@ -30,9 +29,9 @@ export class WebEmulatorService extends EmulatorService {
     }
     
     const buffer = await response.arrayBuffer();
-    const filename = url.split('/').pop() || 'bios.bin';
+    const name = url.split('/').pop() || 'bios.bin';
     
-    return BiosFile.create(filename, buffer);
+    return BiosFile.create(buffer, name);
   }
 
   async loadRomFromUrl(url: string): Promise<RomFile> {
@@ -42,8 +41,8 @@ export class WebEmulatorService extends EmulatorService {
     }
     
     const buffer = await response.arrayBuffer();
-    const filename = url.split('/').pop() || 'game.gba';
+    const name = url.split('/').pop() || 'game.gba';
     
-    return RomFile.create(filename, buffer, 'application/octet-stream');
+    return RomFile.create(buffer, name);
   }
 }

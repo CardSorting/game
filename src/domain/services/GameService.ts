@@ -24,7 +24,7 @@ export class GameService implements GameServiceContract {
     }
 
     const gameId: GameId = { value: this.generateGameId(romFile) };
-    const game = Game.create(gameId, name, romFile.filename, biosFile?.filename);
+    const game = Game.create(gameId, name, romFile.getName(), biosFile?.getName());
     
     return game;
   }

@@ -1,19 +1,38 @@
-import { GameId } from '../../domain/entities/Game';
-import { EmulatorId } from '../../domain/entities/Emulator';
+import { RomFile } from '../../domain/valueObjects/RomFile';
+import { BiosFile } from '../../domain/valueObjects/BiosFile';
 
 export interface LoadGameCommand {
-  readonly type: 'LoadGameCommand';
-  readonly emulatorId: EmulatorId;
-  readonly gameId: GameId;
-  readonly romFile: File;
-  readonly biosFile?: File;
+  type: 'LOAD_GAME';
+  romFile: RomFile;
+  biosFile?: BiosFile;
+  source: 'file' | 'url';
+  url?: string;
+  gameId: string;
+  emulatorId: string;
 }
 
+export interface LoadGameFromFileCommand {
+  type: 'LOAD_GAME_FROM_FILE';
+  romFile: RomFile;
+  biosFile?: BiosFile;
+  gameId: string;
+  emulatorId: string;
+}
+
+export interface LoadGameFromUrlCommand {
+  type: 'LOAD_GAME_FROM_URL';
+  romUrl: string;
+  biosUrl?: string;
+  gameId: string;
+  emulatorId: string;
+}
+
+export type GameCommand = LoadGameCommand | LoadGameFromFileCommand | LoadGameFromUrlCommand;
+
 export interface LoadGameResult {
-  readonly success: boolean;
-  readonly gameId: GameId;
-  readonly emulatorId: EmulatorId;
-  readonly error?: string;
+  success: boolean;
+  gameId?: string;
+  error?: string;
 }
 
 export abstract class LoadGameCommandHandler {

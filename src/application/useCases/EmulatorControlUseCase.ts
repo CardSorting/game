@@ -1,6 +1,6 @@
 import { EmulatorRepository } from '../../domain/repositories/EmulatorRepository';
 import { EmulatorService } from '../../domain/services/EmulatorService';
-import { EmulatorControlCommand, EmulatorControlResult, EmulatorAction } from '../commands/EmulatorControlCommand';
+import { EmulatorControlCommand, EmulatorControlResult } from '../commands/EmulatorControlCommand';
 
 export class EmulatorControlUseCase {
   constructor(
@@ -10,56 +10,57 @@ export class EmulatorControlUseCase {
 
   async execute(command: EmulatorControlCommand): Promise<EmulatorControlResult> {
     try {
-      const emulator = await this.emulatorRepository.findById(command.emulatorId);
+      // Get the first available emulator (simplified for now)
+      const emulators = await this.emulatorRepository.findAll();
+      const emulator = emulators[0];
+      
       if (!emulator) {
         return {
           success: false,
-          emulatorId: command.emulatorId,
-          action: command.action,
           error: 'Emulator not found'
         };
       }
 
-      let data: any = undefined;
-
-      switch (command.action) {
-        case EmulatorAction.PAUSE:
-          this.emulatorService.pauseGame(emulator);
-          break;
-        case EmulatorAction.RESUME:
+      switch (command.type) {
+        case 'START_EMULATOR':
           this.emulatorService.resumeGame(emulator);
           break;
-        case EmulatorAction.RESET:
+        case 'PAUSE_EMULATOR':
+          this.emulatorService.pauseGame(emulator);
+          break;
+        case 'RESET_EMULATOR':
           this.emulatorService.resetGame(emulator);
           break;
-        case EmulatorAction.TOGGLE_FULLSCREEN:
+        case 'TOGGLE_AUDIO':
+          emulator.toggleAudio();
+          break;
+        case 'SET_CANVAS':
+          this.emulatorService.initializeEmulator(emulator, command.canvas);
+          break;
+        case 'TOGGLE_FULLSCREEN':
           await this.emulatorService.toggleFullscreen(emulator);
           break;
-        case EmulatorAction.SAVE_STATE:
-          data = this.emulatorService.saveGameState(emulator);
+        case 'ENABLE_HAPTIC_FEEDBACK':
+          // Handle haptic feedback
           break;
-        case EmulatorAction.LOAD_STATE:
-          if (command.data) {
-            this.emulatorService.loadGameState(emulator, command.data);
-          }
+        case 'PRESS_BUTTON':
+          // Button handling would need to be implemented via GBA instance
+          break;
+        case 'RELEASE_BUTTON':
+          // Button handling would need to be implemented via GBA instance
           break;
         default:
-          throw new Error(`Unknown action: ${command.action}`);
+          throw new Error(`Unknown command type: ${(command as any).type}`);
       }
 
       await this.emulatorRepository.save(emulator);
 
       return {
-        success: true,
-        emulatorId: command.emulatorId,
-        action: command.action,
-        data
+        success: true
       };
     } catch (error) {
       return {
         success: false,
-        emulatorId: command.emulatorId,
-        action: command.action,
         error: error instanceof Error ? error.message : 'Unknown error occurred'
       };
     }

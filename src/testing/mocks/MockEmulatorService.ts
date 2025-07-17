@@ -1,5 +1,5 @@
 import { EmulatorService } from '../../domain/services/EmulatorService';
-import { Emulator, EmulatorId } from '../../domain/entities/Emulator';
+import { Emulator } from '../../domain/entities/Emulator';
 import { Game } from '../../domain/entities/Game';
 import { RomFile } from '../../domain/valueObjects/RomFile';
 import { BiosFile } from '../../domain/valueObjects/BiosFile';
@@ -9,7 +9,7 @@ export class MockEmulatorService extends EmulatorService {
   private mockGameStates = new Map<string, ArrayBuffer>();
 
   createEmulator(width: number = 240, height: number = 160): Emulator {
-    const emulatorId: EmulatorId = { value: `mock_emulator_${Date.now()}` };
+    const emulatorId = `mock_emulator_${Date.now()}`;
     return Emulator.create(emulatorId, width, height);
   }
 
@@ -27,12 +27,12 @@ export class MockEmulatorService extends EmulatorService {
       keypad: { eatInput: true }
     };
     
-    this.emulators.set(emulator.id.value, mockGbaInstance);
+    this.emulators.set(emulator.id, mockGbaInstance);
     emulator.initialize();
   }
 
   async loadGame(emulator: Emulator, game: Game, romFile: RomFile, biosFile?: BiosFile): Promise<void> {
-    const mockGbaInstance = this.emulators.get(emulator.id.value);
+    const mockGbaInstance = this.emulators.get(emulator.id);
     if (!mockGbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -43,12 +43,12 @@ export class MockEmulatorService extends EmulatorService {
     }
     mockGbaInstance.runStable();
     
-    emulator.loadGame(game.id);
+    emulator.loadGame(game);
     game.load();
   }
 
   pauseGame(emulator: Emulator): void {
-    const mockGbaInstance = this.emulators.get(emulator.id.value);
+    const mockGbaInstance = this.emulators.get(emulator.id);
     if (!mockGbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -56,7 +56,7 @@ export class MockEmulatorService extends EmulatorService {
   }
 
   resumeGame(emulator: Emulator): void {
-    const mockGbaInstance = this.emulators.get(emulator.id.value);
+    const mockGbaInstance = this.emulators.get(emulator.id);
     if (!mockGbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -64,7 +64,7 @@ export class MockEmulatorService extends EmulatorService {
   }
 
   resetGame(emulator: Emulator): void {
-    const mockGbaInstance = this.emulators.get(emulator.id.value);
+    const mockGbaInstance = this.emulators.get(emulator.id);
     if (!mockGbaInstance) {
       throw new Error('Emulator not initialized');
     }
@@ -81,12 +81,12 @@ export class MockEmulatorService extends EmulatorService {
 
   saveGameState(emulator: Emulator): ArrayBuffer | null {
     const mockData = new ArrayBuffer(1024);
-    this.mockGameStates.set(emulator.id.value, mockData);
+    this.mockGameStates.set(emulator.id, mockData);
     return mockData;
   }
 
   loadGameState(emulator: Emulator, saveData: ArrayBuffer): void {
-    this.mockGameStates.set(emulator.id.value, saveData);
+    this.mockGameStates.set(emulator.id, saveData);
   }
 
   // Test helpers

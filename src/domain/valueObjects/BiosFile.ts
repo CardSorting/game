@@ -1,63 +1,57 @@
 export class BiosFile {
-  private static readonly EXPECTED_SIZE = 16 * 1024; // 16KB
-  private static readonly VALID_EXTENSIONS = ['bin', 'bios'];
+  private readonly buffer: ArrayBuffer;
+  private readonly name: string;
+  private readonly size: number;
 
-  private constructor(
-    private readonly _filename: string,
-    private readonly _data: ArrayBuffer,
-    private readonly _size: number
-  ) {
-    this.validateBiosFile();
+  constructor(buffer: ArrayBuffer, name: string = 'bios.bin') {
+    this.validateBiosFile(buffer);
+    this.buffer = buffer;
+    this.name = name;
+    this.size = buffer.byteLength;
   }
 
-  static create(filename: string, data: ArrayBuffer): BiosFile {
-    return new BiosFile(filename, data, data.byteLength);
+  private validateBiosFile(buffer: ArrayBuffer): void {
+    if (!buffer || buffer.byteLength === 0) {
+      throw new Error('BIOS file cannot be empty');
+    }
+
+    // GBA BIOS should be exactly 16KB
+    if (buffer.byteLength !== 16384) {
+      throw new Error('Invalid BIOS file size. Expected 16KB');
+    }
   }
 
-  static fromFile(file: File): Promise<BiosFile> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const data = reader.result as ArrayBuffer;
-        resolve(new BiosFile(file.name, data, file.size));
-      };
-      reader.onerror = () => reject(new Error('Failed to read BIOS file'));
-      reader.readAsArrayBuffer(file);
-    });
+  static create(buffer: ArrayBuffer, name?: string): BiosFile {
+    return new BiosFile(buffer, name);
   }
 
-  get filename(): string {
-    return this._filename;
+  static async fromFile(file: File): Promise<BiosFile> {
+    const buffer = await file.arrayBuffer();
+    return new BiosFile(buffer, file.name);
+  }
+
+  getBuffer(): ArrayBuffer {
+    return this.buffer;
   }
 
   get data(): ArrayBuffer {
-    return this._data;
+    return this.buffer;
   }
 
-  get size(): number {
-    return this._size;
+  getName(): string {
+    return this.name;
   }
 
-  get extension(): string {
-    return this._filename.split('.').pop()?.toLowerCase() || '';
+  getSize(): number {
+    return this.size;
   }
 
-  private validateBiosFile(): void {
-    if (this._size !== BiosFile.EXPECTED_SIZE) {
-      throw new Error(`BIOS file must be exactly ${BiosFile.EXPECTED_SIZE} bytes`);
+  isValid(): boolean {
+    try {
+      this.validateBiosFile(this.buffer);
+      return true;
+    } catch {
+      return false;
     }
-
-    if (!this.isValidBiosFile()) {
-      throw new Error('Invalid BIOS file extension');
-    }
-  }
-
-  private isValidBiosFile(): boolean {
-    return BiosFile.VALID_EXTENSIONS.includes(this.extension);
-  }
-
-  equals(other: BiosFile): boolean {
-    return this._filename === other._filename &&
-           this._size === other._size;
   }
 }

@@ -1,15 +1,15 @@
-import { Emulator, EmulatorId, EmulatorState } from '../../domain/entities/Emulator';
+import { Emulator, EmulatorState } from '../../domain/entities/Emulator';
 import { EmulatorRepository } from '../../domain/repositories/EmulatorRepository';
 
 export class InMemoryEmulatorRepository extends EmulatorRepository {
   private emulators = new Map<string, EmulatorState>();
 
   async save(emulator: Emulator): Promise<void> {
-    this.emulators.set(emulator.id.value, emulator.toState());
+    this.emulators.set(emulator.id, emulator.toState());
   }
 
-  async findById(id: EmulatorId): Promise<Emulator | null> {
-    const emulatorState = this.emulators.get(id.value);
+  async findById(id: string): Promise<Emulator | null> {
+    const emulatorState = this.emulators.get(id);
     return emulatorState ? Emulator.fromState(emulatorState) : null;
   }
 
@@ -18,11 +18,11 @@ export class InMemoryEmulatorRepository extends EmulatorRepository {
       .map(state => Emulator.fromState(state));
   }
 
-  async delete(id: EmulatorId): Promise<void> {
-    this.emulators.delete(id.value);
+  async delete(id: string): Promise<void> {
+    this.emulators.delete(id);
   }
 
-  async exists(id: EmulatorId): Promise<boolean> {
-    return this.emulators.has(id.value);
+  async exists(id: string): Promise<boolean> {
+    return this.emulators.has(id);
   }
 }
