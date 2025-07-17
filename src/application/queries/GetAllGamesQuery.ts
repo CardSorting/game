@@ -1,6 +1,7 @@
 import { GameState } from '../../domain/entities/Game';
 
 export interface GetAllGamesQuery {
+  readonly type: 'GetAllGamesQuery';
   readonly limit?: number;
   readonly offset?: number;
   readonly sortBy?: 'name' | 'createdAt' | 'lastPlayedAt';

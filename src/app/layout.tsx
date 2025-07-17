@@ -24,6 +24,25 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <script>var __LITTLE_ENDIAN__ = true;</script>
+        <script src="/gbajs/js/util.js"></script>
+        <script src="/gbajs/js/core.js"></script>
+        <script src="/gbajs/js/arm.js"></script>
+        <script src="/gbajs/js/thumb.js"></script>
+        <script src="/gbajs/js/mmu.js"></script>
+        <script src="/gbajs/js/io.js"></script>
+        <script src="/gbajs/js/audio.js"></script>
+        <script src="/gbajs/js/video.js"></script>
+        <script src="/gbajs/js/video/proxy.js"></script>
+        <script src="/gbajs/js/video/software.js"></script>
+        <script src="/gbajs/js/irq.js"></script>
+        <script src="/gbajs/js/keypad.js"></script>
+        <script src="/gbajs/js/sio.js"></script>
+        <script src="/gbajs/js/savedata.js"></script>
+        <script src="/gbajs/js/gpio.js"></script>
+        <script src="/gbajs/js/gba.js"></script>
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

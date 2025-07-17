@@ -17,12 +17,12 @@ export class MockEmulatorService extends EmulatorService {
     emulator.setCanvas(canvas);
     
     const mockGbaInstance = {
-      setCanvas: jest.fn(),
-      setBios: jest.fn(),
-      setRom: jest.fn(),
-      runStable: jest.fn(),
-      pause: jest.fn(),
-      reset: jest.fn(),
+      setCanvas: () => {},
+      setBios: () => {},
+      setRom: () => {},
+      runStable: () => {},
+      pause: () => {},
+      reset: () => {},
       paused: false,
       keypad: { eatInput: true }
     };

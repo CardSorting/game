@@ -28,8 +28,10 @@ import { GetEmulatorQueryHandlerImpl } from '../../application/handlers/GetEmula
 import { GetAllGamesQueryHandlerImpl } from '../../application/handlers/GetAllGamesQueryHandler';
 
 // CQRS
-import { CommandBus, InMemoryCommandBus } from '../../application/cqrs/CommandBus';
-import { QueryBus, InMemoryQueryBus } from '../../application/cqrs/QueryBus';
+import type { CommandBus } from '../../application/cqrs/CommandBus';
+import { InMemoryCommandBus } from '../../application/cqrs/CommandBus';
+import type { QueryBus } from '../../application/cqrs/QueryBus';
+import { InMemoryQueryBus } from '../../application/cqrs/QueryBus';
 
 export class ServiceRegistry {
   private container: Container;
@@ -59,12 +61,12 @@ export class ServiceRegistry {
 
     // Repositories
     this.container.registerSingleton(
-      GameRepository,
+      'GameRepository',
       () => new LocalStorageGameRepository()
     );
 
     this.container.registerSingleton(
-      EmulatorRepository,
+      'EmulatorRepository',
       () => new InMemoryEmulatorRepository()
     );
 
@@ -72,8 +74,8 @@ export class ServiceRegistry {
     this.container.registerSingleton(
       LoadGameUseCase,
       () => new LoadGameUseCase(
-        this.container.resolve(GameRepository),
-        this.container.resolve(EmulatorRepository),
+        this.container.resolve('GameRepository'),
+        this.container.resolve('EmulatorRepository'),
         this.container.resolve(GameService),
         this.container.resolve(EmulatorService)
       )
@@ -82,7 +84,7 @@ export class ServiceRegistry {
     this.container.registerSingleton(
       CreateGameUseCase,
       () => new CreateGameUseCase(
-        this.container.resolve(GameRepository),
+        this.container.resolve('GameRepository'),
         this.container.resolve(GameService)
       )
     );
@@ -90,7 +92,7 @@ export class ServiceRegistry {
     this.container.registerSingleton(
       EmulatorControlUseCase,
       () => new EmulatorControlUseCase(
-        this.container.resolve(EmulatorRepository),
+        this.container.resolve('EmulatorRepository'),
         this.container.resolve(EmulatorService)
       )
     );
@@ -121,27 +123,27 @@ export class ServiceRegistry {
     this.container.registerSingleton(
       GetGameQueryHandlerImpl,
       () => new GetGameQueryHandlerImpl(
-        this.container.resolve(GameRepository)
+        this.container.resolve('GameRepository')
       )
     );
 
     this.container.registerSingleton(
       GetEmulatorQueryHandlerImpl,
       () => new GetEmulatorQueryHandlerImpl(
-        this.container.resolve(EmulatorRepository)
+        this.container.resolve('EmulatorRepository')
       )
     );
 
     this.container.registerSingleton(
       GetAllGamesQueryHandlerImpl,
       () => new GetAllGamesQueryHandlerImpl(
-        this.container.resolve(GameRepository)
+        this.container.resolve('GameRepository')
       )
     );
 
     // CQRS Buses
     this.container.registerSingleton(
-      CommandBus,
+      'CommandBus',
       () => {
         const bus = new InMemoryCommandBus();
         // Register command handlers
@@ -153,7 +155,7 @@ export class ServiceRegistry {
     );
 
     this.container.registerSingleton(
-      QueryBus,
+      'QueryBus',
       () => {
         const bus = new InMemoryQueryBus();
         // Register query handlers

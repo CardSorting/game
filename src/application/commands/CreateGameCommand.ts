@@ -1,6 +1,7 @@
 import { GameId } from '../../domain/entities/Game';
 
 export interface CreateGameCommand {
+  readonly type: 'CreateGameCommand';
   readonly name: string;
   readonly romFile: File;
   readonly biosFile?: File;

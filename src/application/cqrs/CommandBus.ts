@@ -32,3 +32,4 @@ export class InMemoryCommandBus implements CommandBus {
     return handler.execute(command);
   }
 }
+

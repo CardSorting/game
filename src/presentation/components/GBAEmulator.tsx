@@ -16,8 +16,8 @@ interface GBAEmulatorProps {
 }
 
 export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
-  romUrl,
-  biosUrl,
+  romUrl = '/pokemon-unbound.gba',
+  biosUrl = '/gbajs/resources/bios.bin',
   width = 240,
   height = 160,
   autoLoad = true
@@ -28,6 +28,7 @@ export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
   const [isDragOver, setIsDragOver] = useState(false);
   const [gameLoaded, setGameLoaded] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(false);
 
   const {
     emulator,
@@ -45,21 +46,26 @@ export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
   } = useEmulator() as any;
 
   useEffect(() => {
-    if (isInitialized && canvasRef.current) {
+    console.log('Canvas effect triggered:', { isInitialized, canvasRef: canvasRef.current, isLoaded });
+    if (isInitialized && canvasRef.current && !isLoaded) {
       const canvas = canvasRef.current.getCanvas();
+      console.log('Canvas element:', canvas);
       if (canvas) {
+        console.log('Calling setCanvas with canvas element');
         setCanvas(canvas);
+      } else {
+        console.log('Canvas element is null');
       }
     }
-  }, [isInitialized, setCanvas]);
+  }, [isInitialized, isLoaded]);
 
   useEffect(() => {
-    if (isLoaded && romUrl && autoLoad) {
+    if (isLoaded && romUrl && autoLoad && !gameLoaded) {
       loadGameFromUrl(romUrl, biosUrl)
         .then(() => setGameLoaded(true))
         .catch(console.error);
     }
-  }, [isLoaded, romUrl, biosUrl, autoLoad, loadGameFromUrl]);
+  }, [isLoaded, romUrl, biosUrl, autoLoad, gameLoaded]);
 
   useEffect(() => {
     if (currentGame) {
@@ -128,6 +134,23 @@ export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
     }
   };
 
+  const handleEnableAudio = async () => {
+    try {
+      if (window.AudioContext) {
+        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+        if (audioContext.state === 'suspended') {
+          await audioContext.resume();
+          setAudioEnabled(true);
+          console.log('Audio enabled successfully');
+        } else {
+          setAudioEnabled(true);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to enable audio:', error);
+    }
+  };
+
   if (error) {
     return (
       <ErrorDisplay
@@ -138,7 +161,8 @@ export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
     );
   }
 
-  if (!isLoaded) {
+  if (!isInitialized) {
+    console.log('Component state:', { isLoaded, isInitialized, error });
     return <LoadingSpinner message="Preparing your gaming experience..." />;
   }
 
@@ -181,6 +205,13 @@ export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
                 onTouch={handleCanvasTouch}
               />
               
+              {/* Loading overlay while canvas is being initialized */}
+              {!isLoaded && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/75 backdrop-blur-sm">
+                  <LoadingSpinner message="Initializing emulator..." />
+                </div>
+              )}
+              
               {/* Power LED indicator */}
               <div className="absolute top-2 right-2 flex items-center space-x-2">
                 <div className={`w-2 h-2 rounded-full ${gameLoaded ? 'bg-green-400 animate-pulse' : 'bg-red-400'}`}></div>
@@ -211,12 +242,23 @@ export const GBAEmulator: React.FC<GBAEmulatorProps> = ({
                       </p>
                     </div>
 
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold py-4 px-8 rounded-xl shadow-xl hover:from-blue-600 hover:to-purple-700 transition-all duration-200"
-                    >
-                      Load ROM File
-                    </button>
+                    <div className="space-y-3">
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold py-4 px-8 rounded-xl shadow-xl hover:from-blue-600 hover:to-purple-700 transition-all duration-200"
+                      >
+                        Load ROM File
+                      </button>
+                      
+                      {!audioEnabled && (
+                        <button
+                          onClick={handleEnableAudio}
+                          className="bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:from-green-600 hover:to-green-700 transition-all duration-200 text-sm"
+                        >
+                          🔊 Enable Audio
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

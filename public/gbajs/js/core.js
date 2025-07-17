@@ -1,5 +1,5 @@
 function ARMCore() {
-	this.inherit();
+	inherit.call(this);
 	this.SP = 13;
 	this.LR = 14;
 	this.PC = 15;

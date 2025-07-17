@@ -32,3 +32,4 @@ export class InMemoryQueryBus implements QueryBus {
     return handler.execute(query);
   }
 }
+

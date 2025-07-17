@@ -1,6 +1,7 @@
 import { GameId, GameState } from '../../domain/entities/Game';
 
 export interface GetGameQuery {
+  readonly type: 'GetGameQuery';
   readonly gameId: GameId;
 }
 

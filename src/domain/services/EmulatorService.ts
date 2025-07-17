@@ -31,6 +31,27 @@ export class EmulatorService implements EmulatorServiceContract {
       gbaInstance.keypad.eatInput = emulator.keypadConfig.eatInput;
       gbaInstance.setCanvas(canvas);
       
+      // Fix audio context for modern browsers
+      if (gbaInstance.audio && gbaInstance.audio.context) {
+        const audioContext = gbaInstance.audio.context;
+        if (audioContext.state === 'suspended') {
+          // Resume audio context after user interaction
+          const resumeAudio = () => {
+            audioContext.resume().then(() => {
+              console.log('Audio context resumed successfully');
+            }).catch(err => {
+              console.warn('Failed to resume audio context:', err);
+            });
+          };
+          
+          // Try to resume on next user interaction
+          const userInteractionEvents = ['click', 'touchstart', 'keydown'];
+          userInteractionEvents.forEach(event => {
+            document.addEventListener(event, resumeAudio, { once: true });
+          });
+        }
+      }
+      
       this.emulatorInstances.set(emulator.id.value, gbaInstance);
       emulator.initialize();
     } else {

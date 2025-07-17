@@ -1,8 +1,10 @@
 import { EmulatorId } from '../../domain/entities/Emulator';
 
 export interface EmulatorControlCommand {
+  readonly type: 'EmulatorControlCommand';
   readonly emulatorId: EmulatorId;
   readonly action: EmulatorAction;
+  readonly data?: unknown;
 }
 
 export enum EmulatorAction {
@@ -18,7 +20,7 @@ export interface EmulatorControlResult {
   readonly success: boolean;
   readonly emulatorId: EmulatorId;
   readonly action: EmulatorAction;
-  readonly data?: any;
+  readonly data?: unknown;
   readonly error?: string;
 }
 

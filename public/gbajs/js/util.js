@@ -1,8 +1,9 @@
-Object.prototype.inherit = function() {
-	for (var v in this) {
-		this[v] = this[v];
-	}
-};
+// Define inherit function without polluting Object.prototype
+function inherit() {
+	// Initialize the object - this function is called by constructors
+	// to set up the inheritance chain properly
+	return this;
+}
 
 function hex(number, leading, usePrefix) {
 	if (typeof(usePrefix) === 'undefined') {

@@ -21,12 +21,12 @@ export class TestContainer {
   private setupTestServices(): void {
     // Mock repositories
     this.container.registerSingleton(
-      GameRepository,
+      'GameRepository',
       () => new MockGameRepository()
     );
 
     this.container.registerSingleton(
-      EmulatorRepository,
+      'EmulatorRepository',
       () => new InMemoryEmulatorRepository()
     );
 
@@ -45,8 +45,8 @@ export class TestContainer {
     this.container.registerSingleton(
       LoadGameUseCase,
       () => new LoadGameUseCase(
-        this.container.resolve(GameRepository),
-        this.container.resolve(EmulatorRepository),
+        this.container.resolve('GameRepository'),
+        this.container.resolve('EmulatorRepository'),
         this.container.resolve(GameService),
         this.container.resolve(EmulatorService)
       )
@@ -55,7 +55,7 @@ export class TestContainer {
     this.container.registerSingleton(
       CreateGameUseCase,
       () => new CreateGameUseCase(
-        this.container.resolve(GameRepository),
+        this.container.resolve('GameRepository'),
         this.container.resolve(GameService)
       )
     );
@@ -63,7 +63,7 @@ export class TestContainer {
     this.container.registerSingleton(
       EmulatorControlUseCase,
       () => new EmulatorControlUseCase(
-        this.container.resolve(EmulatorRepository),
+        this.container.resolve('EmulatorRepository'),
         this.container.resolve(EmulatorService)
       )
     );

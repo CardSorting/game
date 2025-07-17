@@ -4,11 +4,11 @@ import { useState, useEffect, useRef } from 'react';
 import { serviceRegistry } from '../../infrastructure/di';
 import { Emulator, EmulatorId } from '../../domain/entities/Emulator';
 import { Game, GameId } from '../../domain/entities/Game';
-import { CommandBus } from '../../application/cqrs/CommandBus';
-import { QueryBus } from '../../application/cqrs/QueryBus';
+import type { CommandBus } from '../../application/cqrs/CommandBus';
+import type { QueryBus } from '../../application/cqrs/QueryBus';
 import { EmulatorAction } from '../../application/commands/EmulatorControlCommand';
 import { EmulatorService } from '../../domain/services/EmulatorService';
-import { GameService } from '../../domain/services/GameService';
+import { EmulatorRepository } from '../../domain/repositories/EmulatorRepository';
 import { FileSystemService } from '../../infrastructure/services/FileSystemService';
 
 export interface UseEmulatorResult {
@@ -33,37 +33,69 @@ export function useEmulator(): UseEmulatorResult {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emulatorSaved, setEmulatorSaved] = useState(false);
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const commandBus = useRef<CommandBus>(serviceRegistry.resolve(CommandBus));
-  const queryBus = useRef<QueryBus>(serviceRegistry.resolve(QueryBus));
+  const commandBus = useRef<CommandBus>(serviceRegistry.resolve('CommandBus'));
+  const queryBus = useRef<QueryBus>(serviceRegistry.resolve('QueryBus'));
   const emulatorService = useRef<EmulatorService>(serviceRegistry.resolve(EmulatorService));
-  const gameService = useRef<GameService>(serviceRegistry.resolve(GameService));
+  const emulatorRepository = useRef<EmulatorRepository>(serviceRegistry.resolve('EmulatorRepository'));
   const fileSystemService = useRef<FileSystemService>(serviceRegistry.resolve(FileSystemService));
 
   useEffect(() => {
-    initializeEmulator();
+    const checkGBAAvailability = () => {
+      if (window.GameBoyAdvance) {
+        initializeEmulator();
+      } else {
+        // Retry after a short delay if GameBoyAdvance is not yet available
+        setTimeout(checkGBAAvailability, 100);
+      }
+    };
+
+    checkGBAAvailability();
   }, []);
 
   const initializeEmulator = async () => {
     try {
+      console.log('Initializing emulator...');
       const newEmulator = emulatorService.current.createEmulator();
+      console.log('Emulator created:', newEmulator);
+      
       setEmulator(newEmulator);
       setIsInitialized(true);
+      console.log('Emulator initialization complete');
     } catch (err) {
+      console.error('Failed to initialize emulator:', err);
       setError(err instanceof Error ? err.message : 'Failed to initialize emulator');
     }
   };
 
-  const setCanvas = (canvas: HTMLCanvasElement) => {
+  const setCanvas = async (canvas: HTMLCanvasElement) => {
+    console.log('Setting canvas:', canvas);
     canvasRef.current = canvas;
-    if (emulator && canvas) {
+    if (emulator && canvas && !isLoaded && !emulatorSaved) {
       try {
-        emulatorService.current.initializeEmulator(emulator, canvas);
+        console.log('Attempting to initialize emulator with canvas...');
+        const service = emulatorService.current as any;
+        if (service.initializeEmulator) {
+          console.log('Calling initializeEmulator...');
+          await service.initializeEmulator(emulator, canvas);
+          console.log('Emulator initialized successfully');
+          
+          // Save emulator to repository AFTER it's fully initialized (only once)
+          await emulatorRepository.current.save(emulator);
+          console.log('Emulator saved to repository');
+          setEmulatorSaved(true);
+        }
         setIsLoaded(true);
+        console.log('isLoaded set to true');
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to set canvas');
+        const errorMessage = err instanceof Error ? err.message : 'Failed to set canvas';
+        console.error('Emulator initialization failed:', errorMessage, err);
+        setError(errorMessage);
       }
+    } else {
+      console.log('Skipping canvas setup:', { emulator: !!emulator, canvas: !!canvas, isLoaded, emulatorSaved });
     }
   };
 
@@ -75,27 +107,40 @@ export function useEmulator(): UseEmulatorResult {
     try {
       setError(null);
       
-      const romFile = await fileSystemService.current.loadRomFromFile(file);
-      const bios = biosFile ? await fileSystemService.current.loadBiosFromFile(biosFile) : undefined;
-      
-      const game = gameService.current.createGame(
-        file.name.replace('.gba', ''),
-        romFile,
-        bios
-      );
-
-      const result = await commandBus.current.execute({
-        type: 'LoadGameCommand',
-        emulatorId: emulator.id,
-        gameId: game.id,
+      // First create the game
+      const createResult = await commandBus.current.execute({
+        type: 'CreateGameCommand',
+        name: file.name.replace('.gba', ''),
         romFile: file,
         biosFile
-      });
+      }) as any;
 
-      if (result.success) {
-        setCurrentGame(game);
+      if (!createResult.success) {
+        setError(createResult.error || 'Failed to create game');
+        return;
+      }
+
+      // Then load the game
+      const loadResult = await commandBus.current.execute({
+        type: 'LoadGameCommand',
+        emulatorId: emulator.id,
+        gameId: createResult.gameId,
+        romFile: file,
+        biosFile
+      }) as any;
+
+      if (loadResult.success) {
+        // Get the game from the repository
+        const gameResult = await queryBus.current.execute({
+          type: 'GetGameQuery',
+          gameId: createResult.gameId
+        }) as any;
+
+        if (gameResult.success && gameResult.game) {
+          setCurrentGame(Game.fromState(gameResult.game));
+        }
       } else {
-        setError(result.error || 'Failed to load game');
+        setError(loadResult.error || 'Failed to load game');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load game');
@@ -113,14 +158,45 @@ export function useEmulator(): UseEmulatorResult {
       const romFile = await fileSystemService.current.loadRomFromUrl(romUrl);
       const biosFile = biosUrl ? await fileSystemService.current.loadBiosFromUrl(biosUrl) : undefined;
       
-      const game = gameService.current.createGame(
-        romUrl.split('/').pop()?.replace('.gba', '') || 'Game',
-        romFile,
-        biosFile
-      );
+      // Create File objects for the command bus
+      const fakeRomFile = new File([romFile.data], romFile.filename, { type: 'application/octet-stream' });
+      const fakeBiosFile = biosFile ? new File([biosFile.data], biosFile.filename, { type: 'application/octet-stream' }) : undefined;
 
-      await emulatorService.current.loadGame(emulator, game, romFile, biosFile);
-      setCurrentGame(game);
+      // First create the game
+      const createResult = await commandBus.current.execute({
+        type: 'CreateGameCommand',
+        name: romUrl.split('/').pop()?.replace('.gba', '') || 'Game',
+        romFile: fakeRomFile,
+        biosFile: fakeBiosFile
+      }) as any;
+
+      if (!createResult.success) {
+        setError(createResult.error || 'Failed to create game');
+        return;
+      }
+
+      // Then load the game
+      const loadResult = await commandBus.current.execute({
+        type: 'LoadGameCommand',
+        emulatorId: emulator.id,
+        gameId: createResult.gameId,
+        romFile: fakeRomFile,
+        biosFile: fakeBiosFile
+      }) as any;
+
+      if (loadResult.success) {
+        // Get the game from the repository
+        const gameResult = await queryBus.current.execute({
+          type: 'GetGameQuery',
+          gameId: createResult.gameId
+        }) as any;
+
+        if (gameResult.success && gameResult.game) {
+          setCurrentGame(Game.fromState(gameResult.game));
+        }
+      } else {
+        setError(loadResult.error || 'Failed to load game from URL');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load game from URL');
     }
@@ -133,7 +209,7 @@ export function useEmulator(): UseEmulatorResult {
       type: 'EmulatorControlCommand',
       emulatorId: emulator.id,
       action: EmulatorAction.PAUSE
-    });
+    }) as any;
 
     if (!result.success) {
       setError(result.error || 'Failed to pause game');
@@ -147,7 +223,7 @@ export function useEmulator(): UseEmulatorResult {
       type: 'EmulatorControlCommand',
       emulatorId: emulator.id,
       action: EmulatorAction.RESUME
-    });
+    }) as any;
 
     if (!result.success) {
       setError(result.error || 'Failed to resume game');
@@ -161,7 +237,7 @@ export function useEmulator(): UseEmulatorResult {
       type: 'EmulatorControlCommand',
       emulatorId: emulator.id,
       action: EmulatorAction.RESET
-    });
+    }) as any;
 
     if (!result.success) {
       setError(result.error || 'Failed to reset game');
@@ -175,7 +251,7 @@ export function useEmulator(): UseEmulatorResult {
       type: 'EmulatorControlCommand',
       emulatorId: emulator.id,
       action: EmulatorAction.TOGGLE_FULLSCREEN
-    });
+    }) as any;
 
     if (!result.success) {
       setError(result.error || 'Failed to toggle fullscreen');
@@ -189,7 +265,7 @@ export function useEmulator(): UseEmulatorResult {
       type: 'EmulatorControlCommand',
       emulatorId: emulator.id,
       action: EmulatorAction.SAVE_STATE
-    });
+    }) as any;
 
     if (result.success) {
       return result.data;
@@ -207,7 +283,7 @@ export function useEmulator(): UseEmulatorResult {
       emulatorId: emulator.id,
       action: EmulatorAction.LOAD_STATE,
       data: saveData
-    });
+    }) as any;
 
     if (!result.success) {
       setError(result.error || 'Failed to load game state');
