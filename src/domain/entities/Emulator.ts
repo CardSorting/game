@@ -34,8 +34,8 @@ export class Emulator {
     return new Emulator(id);
   }
 
-  static fromState(state: EmulatorState): Emulator {
-    const emulator = new Emulator('temp-id');
+  static fromState(state: EmulatorState, id?: string): Emulator {
+    const emulator = new Emulator(id || 'temp-id');
     emulator.state = { ...state };
     return emulator;
   }

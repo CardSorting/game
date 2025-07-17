@@ -15,7 +15,7 @@ export interface EmulatorCanvasProps {
   className?: string;
 }
 
-export const EmulatorCanvas: React.FC<EmulatorCanvasProps> = React.forwardRef<EmulatorCanvasRef, EmulatorCanvasProps>(
+export const EmulatorCanvas = React.forwardRef<EmulatorCanvasRef, EmulatorCanvasProps>(
   ({ width, height, isFullscreen, onTouch, onCanvasReady, className }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 

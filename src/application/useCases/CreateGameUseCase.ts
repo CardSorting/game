@@ -1,7 +1,5 @@
 import { GameRepository } from '../../domain/repositories/GameRepository';
 import { GameService } from '../../domain/services/GameService';
-import { RomFile } from '../../domain/valueObjects/RomFile';
-import { BiosFile } from '../../domain/valueObjects/BiosFile';
 import { CreateGameCommand, CreateGameResult } from '../commands/CreateGameCommand';
 
 export class CreateGameUseCase {
@@ -12,10 +10,7 @@ export class CreateGameUseCase {
 
   async execute(command: CreateGameCommand): Promise<CreateGameResult> {
     try {
-      const romFile = await RomFile.fromFile(command.romFile);
-      const biosFile = command.biosFile ? await BiosFile.fromFile(command.biosFile) : undefined;
-
-      const game = this.gameService.createGame(command.name, romFile, biosFile);
+      const game = this.gameService.createGame(command.name, command.romFile, command.biosFile);
 
       await this.gameRepository.save(game);
 

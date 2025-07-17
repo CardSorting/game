@@ -18,6 +18,7 @@ interface SplitscreenContainerProps {
   gameLoaded?: boolean;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
   className?: string;
 }
 
@@ -32,6 +33,7 @@ export const SplitscreenContainer: React.FC<SplitscreenContainerProps> = ({
   gameLoaded = false,
   isFullscreen = false,
   onToggleFullscreen,
+  onCanvasReady,
   className = ''
 }) => {
   const {
@@ -140,10 +142,12 @@ export const SplitscreenContainer: React.FC<SplitscreenContainerProps> = ({
       >
         <div className="w-full h-full bg-black rounded-lg overflow-hidden">
           <EmulatorCanvas
+            ref={canvasRef}
             width={canvasWidth}
             height={canvasHeight}
             isFullscreen={isActive}
             onTouch={onCanvasTouch}
+            onCanvasReady={onCanvasReady}
             className="w-full h-full"
           />
         </div>

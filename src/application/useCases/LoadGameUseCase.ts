@@ -17,14 +17,19 @@ export class LoadGameUseCase {
 
   async execute(command: LoadGameCommand): Promise<LoadGameResult> {
     try {
-      // Get first available emulator (simplified)
-      const emulators = await this.emulatorRepository.findAll();
-      const emulator = emulators[0];
+      // Get the specific emulator by ID if provided, otherwise get first available
+      let emulator;
+      if (command.emulatorId) {
+        emulator = await this.emulatorRepository.findById(command.emulatorId);
+      } else {
+        const emulators = await this.emulatorRepository.findAll();
+        emulator = emulators[0];
+      }
       
       if (!emulator) {
         return {
           success: false,
-          error: 'Emulator not found'
+          error: 'Emulator not initialized'
         };
       }
 
@@ -32,18 +37,17 @@ export class LoadGameUseCase {
       let biosFile: BiosFile | undefined;
 
       if (command.source === 'file') {
+        // Trust that the command contains properly constructed RomFile and BiosFile objects
         romFile = command.romFile;
         biosFile = command.biosFile;
       } else if (command.source === 'url' && command.url) {
-        // For URL-based loading, we'd need to fetch the files
+        // For URL-based loading, fetch the files
         const romResponse = await fetch(command.url);
         const romBuffer = await romResponse.arrayBuffer();
         romFile = new RomFile(romBuffer, 'game.gba');
         
         if (command.biosFile) {
-          const biosResponse = await fetch(command.biosFile.getName());
-          const biosBuffer = await biosResponse.arrayBuffer();
-          biosFile = new BiosFile(biosBuffer);
+          biosFile = command.biosFile;
         }
       } else {
         return {

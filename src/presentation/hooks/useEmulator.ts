@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { serviceRegistry } from '../../infrastructure/di';
 import { Emulator } from '../../domain/entities/Emulator';
 import { Game } from '../../domain/entities/Game';
@@ -38,6 +38,7 @@ export function useEmulator(): UseEmulatorResult {
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [emulatorSaved, setEmulatorSaved] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(false);
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const commandBus = useRef<CommandBus>(serviceRegistry.resolve('CommandBus'));
@@ -48,22 +49,26 @@ export function useEmulator(): UseEmulatorResult {
 
   useEffect(() => {
     const checkGBAAvailability = () => {
-      if (window.GameBoyAdvance) {
+      if (window.GameBoyAdvance && !isInitialized) {
         initializeEmulator();
-      } else {
+      } else if (!window.GameBoyAdvance) {
         // Retry after a short delay if GameBoyAdvance is not yet available
         setTimeout(checkGBAAvailability, 100);
       }
     };
 
     checkGBAAvailability();
-  }, []);
+  }, [isInitialized]);
 
   const initializeEmulator = async () => {
     try {
       console.log('Initializing emulator...');
       const newEmulator = emulatorService.current.createEmulator();
       console.log('Emulator created:', newEmulator);
+      
+      // Save emulator to repository immediately after creation
+      await emulatorRepository.current.save(newEmulator);
+      console.log('Emulator saved to repository');
       
       setEmulator(newEmulator);
       setIsInitialized(true);
@@ -74,11 +79,26 @@ export function useEmulator(): UseEmulatorResult {
     }
   };
 
-  const setCanvas = async (canvas: HTMLCanvasElement) => {
+  const setCanvas = useCallback(async (canvas: HTMLCanvasElement) => {
     console.log('Setting canvas:', canvas);
+    
+    // Prevent multiple simultaneous initializations
+    if (isInitializing) {
+      console.log('Canvas initialization already in progress, skipping');
+      return;
+    }
+    
+    // Prevent multiple setCanvas calls with the same canvas
+    if (canvasRef.current === canvas) {
+      console.log('Canvas already set to this element, skipping');
+      return;
+    }
+    
     canvasRef.current = canvas;
-    if (emulator && canvas && !isLoaded && !emulatorSaved) {
+    
+    if (emulator && canvas && !isLoaded && !emulatorSaved && isInitialized) {
       try {
+        setIsInitializing(true);
         console.log('Attempting to initialize emulator with canvas...');
         const service = emulatorService.current as any;
         if (service.initializeEmulator) {
@@ -86,9 +106,9 @@ export function useEmulator(): UseEmulatorResult {
           await service.initializeEmulator(emulator, canvas);
           console.log('Emulator initialized successfully');
           
-          // Save emulator to repository AFTER it's fully initialized (only once)
+          // Update emulator in repository after canvas initialization
           await emulatorRepository.current.save(emulator);
-          console.log('Emulator saved to repository');
+          console.log('Emulator updated in repository');
           setEmulatorSaved(true);
         }
         setIsLoaded(true);
@@ -97,15 +117,25 @@ export function useEmulator(): UseEmulatorResult {
         const errorMessage = err instanceof Error ? err.message : 'Failed to set canvas';
         console.error('Emulator initialization failed:', errorMessage, err);
         setError(errorMessage);
+      } finally {
+        setIsInitializing(false);
       }
     } else {
-      console.log('Skipping canvas setup:', { emulator: !!emulator, canvas: !!canvas, isLoaded, emulatorSaved });
+      console.log('Skipping canvas setup:', { emulator: !!emulator, canvas: !!canvas, isLoaded, emulatorSaved, isInitializing, isInitialized });
     }
-  };
+  }, [emulator, isLoaded, emulatorSaved, isInitializing, isInitialized]);
 
   const loadGame = async (file: File, biosFile?: File) => {
     if (!emulator) {
       throw new Error('Emulator not initialized');
+    }
+
+    if (!isLoaded) {
+      throw new Error('Emulator not fully loaded yet');
+    }
+
+    if (isInitializing) {
+      throw new Error('Emulator is still initializing');
     }
 
     try {

@@ -10,12 +10,12 @@ export class InMemoryEmulatorRepository extends EmulatorRepository {
 
   async findById(id: string): Promise<Emulator | null> {
     const emulatorState = this.emulators.get(id);
-    return emulatorState ? Emulator.fromState(emulatorState) : null;
+    return emulatorState ? Emulator.fromState(emulatorState, id) : null;
   }
 
   async findAll(): Promise<Emulator[]> {
-    return Array.from(this.emulators.values())
-      .map(state => Emulator.fromState(state));
+    return Array.from(this.emulators.entries())
+      .map(([id, state]) => Emulator.fromState(state, id));
   }
 
   async delete(id: string): Promise<void> {

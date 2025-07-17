@@ -2,7 +2,7 @@
 
 import React, { useRef, useCallback, useState, useEffect } from 'react';
 import { useEmulator } from '../hooks/useEmulator';
-import { EmulatorCanvasRef } from './EmulatorCanvas';
+import { EmulatorCanvas, EmulatorCanvasRef } from './EmulatorCanvas';
 import { SplitscreenContainer } from './SplitscreenContainer';
 import { SplitscreenErrorBoundary } from './SplitscreenErrorBoundary';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -48,13 +48,10 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
     getGBAInstance
   } = useEmulator() as any;
 
-  // Initialize canvas when emulator is ready
-  useEffect(() => {
-    if (isInitialized && canvasRef.current && !isLoaded) {
-      const canvas = canvasRef.current.getCanvas();
-      if (canvas) {
-        setCanvas(canvas);
-      }
+  // Handle canvas ready callback
+  const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (isInitialized && canvas && !isLoaded) {
+      setCanvas(canvas);
     }
   }, [isInitialized, isLoaded, setCanvas]);
 
@@ -316,6 +313,7 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
                 gameLoaded={gameLoaded}
                 isFullscreen={isFullscreen}
                 onToggleFullscreen={handleToggleFullscreen}
+                onCanvasReady={handleCanvasReady}
                 className="h-full"
               />
             ) : (
@@ -334,9 +332,15 @@ export const ModernGBAEmulator: React.FC<ModernGBAEmulatorProps> = ({
                     <div className="bg-black rounded-lg p-4 mb-4">
                       <div className="w-full h-full flex items-center justify-center">
                         <div className="w-80 h-52 bg-gray-900 rounded-lg flex items-center justify-center">
-                          <span className="text-gray-500 text-lg">
-                            {gameLoaded ? 'Game Screen' : 'No Game Loaded'}
-                          </span>
+                          <EmulatorCanvas
+                            ref={canvasRef}
+                            width={width}
+                            height={height}
+                            isFullscreen={false}
+                            onTouch={handleCanvasTouch}
+                            onCanvasReady={handleCanvasReady}
+                            className="w-full h-full"
+                          />
                         </div>
                       </div>
                     </div>
